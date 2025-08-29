@@ -26,7 +26,7 @@ export const mutations = {
   setInputSentences(state, payload) {
     if (!Array.isArray(payload)) {
       state.originalText = payload;
-      payload = payload.split(state.separator);
+      payload = processTextWithNumberedSections(payload);
     }
     state.inputSentences = payload.map((s, i) => ({ id: i, text: s }));
   },
@@ -163,6 +163,53 @@ export const mutations = {
 };
 
 export const getters = {};
+
+// Función para procesar texto con secciones numeradas (N>>)
+function processTextWithNumberedSections(text) {
+  const lines = text.split('\n');
+  const sections = [];
+  let currentSection = '';
+  let inFragment = false;
+  
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim();
+    
+    // Ignorar líneas que contengan "--- Fragmento N ---"
+    if (line.includes('--- Fragmento') && line.includes('---')) {
+      inFragment = true;
+      continue;
+    }
+    
+    // Si estamos en un fragmento, continuar hasta encontrar el siguiente N>>
+    if (inFragment) {
+      if (line.match(/^\d+>>/)) {
+        inFragment = false;
+      } else {
+        continue;
+      }
+    }
+    
+    // Buscar líneas que empiecen con N>>
+    if (line.match(/^\d+>>/)) {
+      // Si ya tenemos contenido en currentSection, guardarlo
+      if (currentSection.trim()) {
+        sections.push(currentSection.trim());
+      }
+      // Iniciar nueva sección
+      currentSection = line;
+    } else if (currentSection) {
+      // Agregar línea al contenido de la sección actual
+      currentSection += '\n' + line;
+    }
+  }
+  
+  // Agregar la última sección si tiene contenido
+  if (currentSection.trim()) {
+    sections.push(currentSection.trim());
+  }
+  
+  return sections;
+}
 
 const actions = {
   createNewClass({ commit, state }, className) {
